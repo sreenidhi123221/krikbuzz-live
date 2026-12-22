@@ -5,8 +5,11 @@ export async function getAllMatches(signal) {
   return response.data
 }
 
-export async function getMatchById(matchId) {
-  const response = await apiClient.get(`/api/matches/${encodeURIComponent(matchId)}`)
+export async function getMatchById(matchId, signal) {
+  const response = await apiClient.get(
+    `/api/matches/${encodeURIComponent(matchId)}`,
+    { signal },
+  )
   return response.data
 }
 

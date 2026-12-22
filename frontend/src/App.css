@@ -189,6 +189,22 @@
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12);
 }
 
+.match-card-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.match-card-link:focus-visible {
+  outline: 3px solid rgba(130, 212, 167, 0.55);
+  outline-offset: 3px;
+}
+
+.match-card-link:hover {
+  border-color: #365143;
+  background: #131d26;
+}
+
 .live-card {
   border-top: 2px solid #4cbb82;
   background: #121d25;
@@ -367,6 +383,158 @@
   border-color: #4b3033;
 }
 
+.scoreboard-content {
+  max-width: 900px;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+  color: #aab6c1;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.back-link:hover {
+  color: #82d4a7;
+}
+
+.back-link:focus-visible {
+  outline: 3px solid rgba(130, 212, 167, 0.55);
+  outline-offset: 3px;
+}
+
+.scoreboard-panel {
+  min-height: 420px;
+  border: 1px solid #202b36;
+  border-radius: 14px;
+  background: #111922;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.16);
+  overflow: hidden;
+}
+
+.scoreboard-header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 28px 32px;
+  border-bottom: 1px solid #202b36;
+}
+
+.scoreboard-header h1 {
+  margin: 6px 0 0;
+  color: #f7fafc;
+  font-size: clamp(26px, 5vw, 42px);
+  line-height: 1.12;
+  letter-spacing: -1px;
+}
+
+.scoreboard-header h1 span {
+  color: #718090;
+  font-size: 0.55em;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.scoreboard-main {
+  min-height: 270px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 32px;
+  padding: 36px 32px;
+  background: #121d25;
+}
+
+.prominent-score p {
+  margin: 0 0 8px;
+  color: #82d4a7;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+}
+
+.prominent-score strong {
+  display: block;
+  color: #f7fafc;
+  font-size: clamp(72px, 13vw, 112px);
+  line-height: 0.9;
+  letter-spacing: -5px;
+}
+
+.prominent-score strong span {
+  color: #9aa7b4;
+  font-size: 0.48em;
+  letter-spacing: -2px;
+}
+
+.scoreboard-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(100px, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.scoreboard-stats div {
+  min-width: 100px;
+  padding: 16px;
+  border: 1px solid #263541;
+  border-radius: 10px;
+  background: #111922;
+}
+
+.scoreboard-stats dt {
+  margin-bottom: 6px;
+  color: #718090;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+
+.scoreboard-stats dd {
+  margin: 0;
+  color: #edf3f7;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.match-created {
+  margin: 0;
+  padding: 14px 32px;
+  border-top: 1px solid #202b36;
+  color: #718090;
+  font-size: 12px;
+}
+
+.match-created time {
+  color: #aab6c1;
+}
+
+.scoreboard-loading {
+  min-height: 420px;
+  padding: 32px;
+}
+
+.scoreboard-skeleton-score {
+  width: 320px;
+  max-width: 70%;
+  height: 96px;
+  margin-top: 70px;
+}
+
+.state-link {
+  display: inline-grid;
+  place-items: center;
+  min-width: 150px;
+  text-decoration: none;
+}
+
 .skeleton-card {
   min-height: 260px;
 }
@@ -438,5 +606,29 @@
 
   .match-card {
     min-height: 240px;
+  }
+
+  .scoreboard-header {
+    padding: 22px 20px;
+  }
+
+  .scoreboard-main {
+    min-height: 310px;
+    grid-template-columns: 1fr;
+    align-content: center;
+    gap: 28px;
+    padding: 28px 20px;
+  }
+
+  .prominent-score strong {
+    font-size: 76px;
+  }
+
+  .scoreboard-stats {
+    width: 100%;
+  }
+
+  .match-created {
+    padding: 14px 20px;
   }
 }

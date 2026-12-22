@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom'
+
 function formatOvers(legalBallsBowled) {
   const balls = Number.isInteger(legalBallsBowled) ? legalBallsBowled : 0
   return `${Math.floor(balls / 6)}.${balls % 6}`
@@ -8,7 +10,12 @@ function MatchCard({ match }) {
   const isLive = status === 'LIVE'
 
   return (
-    <article className={`match-card ${isLive ? 'live-card' : ''}`}>
+    <Link
+      className={`match-card match-card-link ${isLive ? 'live-card' : ''}`}
+      to={`/matches/${match.id}`}
+      aria-label={`View ${match.teamA} versus ${match.teamB}, match ${match.id}`}
+    >
+      <article>
       <div className="card-topline">
         <span className={`status-badge status-${status.toLowerCase()}`}>
           {isLive && <span className="live-dot" aria-hidden="true" />}
@@ -46,7 +53,8 @@ function MatchCard({ match }) {
           </div>
         </div>
       </div>
-    </article>
+      </article>
+    </Link>
   )
 }
 
