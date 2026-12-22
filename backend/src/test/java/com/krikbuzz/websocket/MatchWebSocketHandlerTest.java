@@ -26,11 +26,13 @@ class MatchWebSocketHandlerTest {
 	private WebSocketSession session;
 
 	private MatchWebSocketHandler handler;
+	private MatchSessionRegistry sessionRegistry;
 	private Map<String, Object> attributes;
 
 	@BeforeEach
 	void setUp() {
-		handler = new MatchWebSocketHandler();
+		sessionRegistry = new MatchSessionRegistry();
+		handler = new MatchWebSocketHandler(sessionRegistry);
 		attributes = new HashMap<>();
 		lenient().when(session.getAttributes()).thenReturn(attributes);
 		lenient().when(session.isOpen()).thenReturn(true);

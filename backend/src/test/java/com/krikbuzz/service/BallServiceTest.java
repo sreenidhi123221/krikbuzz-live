@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.mockito.Mockito.never;
 
 import java.util.List;
 
@@ -16,6 +18,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.krikbuzz.entity.Ball;
 import com.krikbuzz.entity.Match;
 import com.krikbuzz.repository.BallRepository;
+import com.krikbuzz.websocket.BallBroadcastService;
 
 import jakarta.persistence.EntityNotFoundException;
 
@@ -28,11 +31,37 @@ class BallServiceTest {
 	@Mock
 	private BallRepository ballRepository;
 
+	@Mock
+	private BallBroadcastService ballBroadcastService;
+
 	private BallService ballService;
 
 	@BeforeEach
 	void setUp() {
-		ballService = new BallService(matchService, ballRepository);
+		ballService = new BallService(matchService, ballRepository, ballBroadcastService);
+	}
+
+	@Test
+	void savedBallIsBroadcastAfterSuccessfulPersistence() {
+		Ball ball = new Ball();
+		Ball savedBall = new Ball();
+		when(ballRepository.saveAndFlush(ball)).thenReturn(savedBall);
+
+		Ball result = ballService.saveBall(ball);
+
+		assertSame(savedBall, result);
+		verify(ballRepository).saveAndFlush(ball);
+		verify(ballBroadcastService).broadcast(savedBall);
+	}
+
+	@Test
+	void failedPersistenceDoesNotBroadcast() {
+		Ball ball = new Ball();
+		when(ballRepository.saveAndFlush(ball)).thenThrow(new RuntimeException("database failure"));
+
+		assertThrows(RuntimeException.class, () -> ballService.saveBall(ball));
+
+		verify(ballBroadcastService, never()).broadcast(org.mockito.ArgumentMatchers.any(Ball.class));
 	}
 
 	@Test

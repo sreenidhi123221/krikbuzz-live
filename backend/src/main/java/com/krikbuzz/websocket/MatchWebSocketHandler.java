@@ -15,6 +15,11 @@ public class MatchWebSocketHandler extends TextWebSocketHandler {
 	private static final String MATCH_ID_ATTRIBUTE = "matchId";
 	private static final String SINCE_ATTRIBUTE = "since";
 	private static final String LAST_SEQUENCE_ATTRIBUTE = "lastReceivedSequence";
+	private final MatchSessionRegistry sessionRegistry;
+
+	public MatchWebSocketHandler(MatchSessionRegistry sessionRegistry) {
+		this.sessionRegistry = sessionRegistry;
+	}
 
 	@Override
 	public void afterConnectionEstablished(WebSocketSession session) throws Exception {
@@ -59,6 +64,7 @@ public class MatchWebSocketHandler extends TextWebSocketHandler {
 			session.getAttributes().put(MATCH_ID_ATTRIBUTE, parsedMatchId);
 			session.getAttributes().put(SINCE_ATTRIBUTE, since);
 			session.getAttributes().put(LAST_SEQUENCE_ATTRIBUTE, since);
+			sessionRegistry.register(parsedMatchId, session);
 		} catch (Exception exception) {
 			closeSession(session, CloseStatus.SERVER_ERROR);
 		}
@@ -66,11 +72,13 @@ public class MatchWebSocketHandler extends TextWebSocketHandler {
 
 	@Override
 	public void handleTransportError(WebSocketSession session, Throwable exception) throws Exception {
+		sessionRegistry.unregister(session);
 		closeSession(session, CloseStatus.SERVER_ERROR);
 	}
 
 	@Override
 	public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
+		sessionRegistry.unregister(session);
 		session.getAttributes().clear();
 	}
 
