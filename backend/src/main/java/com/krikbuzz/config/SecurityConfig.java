@@ -14,6 +14,7 @@ public class SecurityConfig {
 		http
 			.authorizeHttpRequests(authorize -> authorize
 				.requestMatchers(HttpMethod.GET, "/api/health").permitAll()
+				.requestMatchers(HttpMethod.GET, "/api/matches", "/api/matches/**").permitAll()
 				.anyRequest().authenticated())
 			.httpBasic(httpSecurity -> {
 			});
