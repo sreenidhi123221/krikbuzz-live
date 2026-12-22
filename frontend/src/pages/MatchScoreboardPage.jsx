@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, RefreshCw } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
-import { getMatchById } from '../api/matchApi'
+import { getMatchBalls, getMatchById } from '../api/matchApi'
 import { useMatchWebSocket } from '../hooks/useMatchWebSocket'
+import BallFeed from '../components/BallFeed'
 
 function formatOvers(legalBallsBowled) {
   const balls = Number.isInteger(legalBallsBowled) ? legalBallsBowled : 0
@@ -33,6 +34,10 @@ function MatchScoreboardPage() {
   const [notFound, setNotFound] = useState(false)
   const requestControllerRef = useRef(null)
   const requestVersionRef = useRef(0)
+  const ballRequestControllerRef = useRef(null)
+  const [balls, setBalls] = useState([])
+  const [ballsLoading, setBallsLoading] = useState(false)
+  const [ballsError, setBallsError] = useState(null)
 
   const invalidMatchId =
     !/^\d+$/.test(matchId ?? '') || Number(matchId) <= 0
@@ -83,7 +88,75 @@ function MatchScoreboardPage() {
     return () => requestControllerRef.current?.abort()
   }, [loadMatch])
 
-  const refreshMatchFromBall = useCallback(async () => {
+  const loadBalls = useCallback(async () => {
+    if (invalidMatchId) {
+      setBalls([])
+      setBallsLoading(false)
+      setBallsError(null)
+      return
+    }
+
+    ballRequestControllerRef.current?.abort()
+    const controller = new AbortController()
+    ballRequestControllerRef.current = controller
+    setBallsLoading(true)
+    setBallsError(null)
+
+    try {
+      const response = await getMatchBalls(matchId, 0, controller.signal)
+      if (!controller.signal.aborted) {
+        const deliveredBalls = Array.isArray(response?.balls) ? response.balls : []
+        setBalls((current) => {
+          const combined = new Map()
+          current.forEach((ball) => {
+            if (Number.isInteger(ball.sequenceNumber)) {
+              combined.set(ball.sequenceNumber, ball)
+            }
+          })
+          deliveredBalls.forEach((ball) => {
+            if (Number.isInteger(ball.sequenceNumber)) {
+              combined.set(ball.sequenceNumber, ball)
+            }
+          })
+          return [...combined.values()].sort(
+            (left, right) => left.sequenceNumber - right.sequenceNumber,
+          )
+        })
+      }
+    } catch (requestError) {
+      if (!controller.signal.aborted
+        && requestError?.code !== 'ERR_CANCELED') {
+        setBallsError(requestError)
+      }
+    } finally {
+      if (!controller.signal.aborted) {
+        setBallsLoading(false)
+      }
+    }
+  }, [invalidMatchId, matchId])
+
+  useEffect(() => {
+    setBalls([])
+    loadBalls()
+    return () => ballRequestControllerRef.current?.abort()
+  }, [loadBalls])
+
+  const refreshMatchFromBall = useCallback(async (event) => {
+    const liveBall = event?.ball
+    if (liveBall && Number.isInteger(liveBall.sequenceNumber)) {
+      setBalls((current) => {
+        const combined = new Map(
+          current
+            .filter((ball) => Number.isInteger(ball.sequenceNumber))
+            .map((ball) => [ball.sequenceNumber, ball]),
+        )
+        combined.set(liveBall.sequenceNumber, liveBall)
+        return [...combined.values()].sort(
+          (left, right) => left.sequenceNumber - right.sequenceNumber,
+        )
+      })
+    }
+
     if (invalidMatchId) {
       return
     }
@@ -222,6 +295,13 @@ function MatchScoreboardPage() {
                 Match created <time dateTime={match.createdAt}>{createdAt}</time>
               </p>
             )}
+
+            <BallFeed
+              balls={balls}
+              loading={ballsLoading}
+              error={ballsError}
+              onRetry={loadBalls}
+            />
           </section>
         )}
       </main>
