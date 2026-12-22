@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, RefreshCw } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { getMatchById } from '../api/matchApi'
+import { useMatchWebSocket } from '../hooks/useMatchWebSocket'
 
 function formatOvers(legalBallsBowled) {
   const balls = Number.isInteger(legalBallsBowled) ? legalBallsBowled : 0
@@ -31,6 +32,7 @@ function MatchScoreboardPage() {
   const [error, setError] = useState(null)
   const [notFound, setNotFound] = useState(false)
   const requestControllerRef = useRef(null)
+  const requestVersionRef = useRef(0)
 
   const invalidMatchId =
     !/^\d+$/.test(matchId ?? '') || Number(matchId) <= 0
@@ -46,6 +48,7 @@ function MatchScoreboardPage() {
 
     requestControllerRef.current?.abort()
     const controller = new AbortController()
+    const requestVersion = ++requestVersionRef.current
     requestControllerRef.current = controller
 
     setLoading(true)
@@ -54,11 +57,13 @@ function MatchScoreboardPage() {
 
     try {
       const data = await getMatchById(matchId, controller.signal)
-      if (!controller.signal.aborted) {
+      if (!controller.signal.aborted
+        && requestVersion === requestVersionRef.current) {
         setMatch(data)
       }
     } catch (requestError) {
-      if (!controller.signal.aborted) {
+      if (!controller.signal.aborted
+        && requestVersion === requestVersionRef.current) {
         if (requestError.status === 404) {
           setNotFound(true)
         } else {
@@ -66,7 +71,8 @@ function MatchScoreboardPage() {
         }
       }
     } finally {
-      if (!controller.signal.aborted) {
+      if (!controller.signal.aborted
+        && requestVersion === requestVersionRef.current) {
         setLoading(false)
       }
     }
@@ -76,6 +82,41 @@ function MatchScoreboardPage() {
     loadMatch()
     return () => requestControllerRef.current?.abort()
   }, [loadMatch])
+
+  const refreshMatchFromBall = useCallback(async () => {
+    if (invalidMatchId) {
+      return
+    }
+
+    requestControllerRef.current?.abort()
+    const controller = new AbortController()
+    const requestVersion = ++requestVersionRef.current
+    requestControllerRef.current = controller
+
+    try {
+      const data = await getMatchById(matchId, controller.signal)
+      if (!controller.signal.aborted
+        && requestVersion === requestVersionRef.current) {
+        setMatch(data)
+        setError(null)
+        setNotFound(false)
+      }
+    } catch (requestError) {
+      if (!controller.signal.aborted
+        && requestVersion === requestVersionRef.current) {
+        if (requestError.status === 404) {
+          setNotFound(true)
+        } else {
+          setError(requestError)
+        }
+      }
+    }
+  }, [invalidMatchId, matchId])
+
+  const { status: socketStatus } = useMatchWebSocket({
+    matchId: invalidMatchId ? null : matchId,
+    onBall: refreshMatchFromBall,
+  })
 
   const status = match?.status || 'SCHEDULED'
   const isLive = status === 'LIVE'
@@ -95,7 +136,10 @@ function MatchScoreboardPage() {
 
           <nav className="main-nav" aria-label="Primary navigation">
             <Link className="nav-link" to="/">Matches</Link>
-            <span className="nav-status">Match scoreboard</span>
+            <span className={`connection-status connection-${socketStatus.toLowerCase()}`}>
+              <span className="connection-dot" aria-hidden="true" />
+              {socketStatus}
+            </span>
           </nav>
         </div>
       </header>
