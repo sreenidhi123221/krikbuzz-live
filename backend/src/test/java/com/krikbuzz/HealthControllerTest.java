@@ -38,4 +38,16 @@ class HealthControllerTest {
 		mockMvc.perform(post("/api/health"))
 			.andExpect(status().isForbidden());
 	}
+
+	@Test
+	void websocketHandshakeEndpointIsPublic() throws Exception {
+		mockMvc.perform(get("/ws"))
+			.andExpect(status().isNotFound());
+	}
+
+	@Test
+	void websocketSubpathsRequireAuthentication() throws Exception {
+		mockMvc.perform(get("/ws/unrelated"))
+			.andExpect(status().isUnauthorized());
+	}
 }
