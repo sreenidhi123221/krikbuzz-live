@@ -16,8 +16,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.krikbuzz.config.SecurityConfig;
+import com.krikbuzz.entity.Ball;
 import com.krikbuzz.entity.Match;
 import com.krikbuzz.entity.MatchStatus;
+import com.krikbuzz.service.BallService;
 import com.krikbuzz.service.MatchService;
 
 import jakarta.persistence.EntityNotFoundException;
@@ -31,6 +33,9 @@ class MatchControllerTest {
 
 	@MockitoBean
 	private MatchService matchService;
+
+	@MockitoBean
+	private BallService ballService;
 
 	@Test
 	void getAllMatchesReturnsOkAndJsonFields() throws Exception {
@@ -86,6 +91,64 @@ class MatchControllerTest {
 			.andExpect(jsonPath("$.error").value("Match not found"));
 	}
 
+	@Test
+	void getAllBallsWhenSinceIsZeroReturnsJsonArray() throws Exception {
+		List<Ball> balls = List.of(createBall(1, 1, 1, 1), createBall(2, 1, 1, 2));
+		when(ballService.getBallsAfterSequenceNumber(1L, 0)).thenReturn(balls);
+
+		mockMvc.perform(get("/api/matches/1/balls").param("since", "0"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.balls").isArray())
+			.andExpect(jsonPath("$.balls.length()").value(2))
+			.andExpect(jsonPath("$.balls[0].sequenceNumber").value(1))
+			.andExpect(jsonPath("$.balls[1].sequenceNumber").value(2));
+	}
+
+	@Test
+	void getBallsAfterSequenceReturnsFilteredJsonArrayInOrder() throws Exception {
+		List<Ball> balls = List.of(createBall(3, 1, 1, 3), createBall(4, 1, 1, 4));
+		when(ballService.getBallsAfterSequenceNumber(1L, 2)).thenReturn(balls);
+
+		mockMvc.perform(get("/api/matches/1/balls").param("since", "2"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.balls.length()").value(2))
+			.andExpect(jsonPath("$.balls[0].sequenceNumber").value(3))
+			.andExpect(jsonPath("$.balls[1].sequenceNumber").value(4))
+			.andExpect(jsonPath("$.balls[0].overNumber").value(1))
+			.andExpect(jsonPath("$.balls[0].ballNumber").value(3))
+			.andExpect(jsonPath("$.balls[0].totalRuns").value(6));
+	}
+
+	@Test
+	void getBallsDefaultsSinceToZero() throws Exception {
+		List<Ball> balls = List.of(createBall(1, 1, 1, 1));
+		when(ballService.getBallsAfterSequenceNumber(1L, 0)).thenReturn(balls);
+
+		mockMvc.perform(get("/api/matches/1/balls"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.balls.length()").value(1));
+	}
+
+	@Test
+	void getBallsReturnsEmptyArrayWhenNoNewerBallsExist() throws Exception {
+		when(ballService.getBallsAfterSequenceNumber(1L, 10)).thenReturn(List.of());
+
+		mockMvc.perform(get("/api/matches/1/balls").param("since", "10"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.balls").isArray())
+			.andExpect(jsonPath("$.balls.length()").value(0));
+	}
+
+	@Test
+	void getBallsForUnknownMatchReturnsNotFound() throws Exception {
+		when(ballService.getBallsAfterSequenceNumber(99L, 0))
+			.thenThrow(new EntityNotFoundException("Match not found with id: 99"));
+
+		mockMvc.perform(get("/api/matches/99/balls").param("since", "0"))
+			.andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.error").value("Match not found"));
+	}
+
 	private Match createMatch(Long id, String teamA, String teamB, MatchStatus status) {
 		Match match = org.mockito.Mockito.mock(Match.class);
 		when(match.getId()).thenReturn(id);
@@ -98,5 +161,20 @@ class MatchControllerTest {
 		when(match.getLegalBallsBowled()).thenReturn(24);
 		when(match.getCreatedAt()).thenReturn(LocalDateTime.of(2026, 1, 1, 12, 0));
 		return match;
+	}
+
+	private Ball createBall(int id, int innings, int overNumber, int sequenceNumber) {
+		Ball ball = org.mockito.Mockito.mock(Ball.class);
+		when(ball.getId()).thenReturn((long) id);
+		when(ball.getSequenceNumber()).thenReturn(sequenceNumber);
+		when(ball.getInnings()).thenReturn(innings);
+		when(ball.getOverNumber()).thenReturn(overNumber);
+		when(ball.getBallNumber()).thenReturn(sequenceNumber);
+		when(ball.getBatsmanRuns()).thenReturn(4);
+		when(ball.getExtraRuns()).thenReturn(2);
+		when(ball.getTotalRuns()).thenReturn(6);
+		when(ball.isWicket()).thenReturn(false);
+		when(ball.getCreatedAt()).thenReturn(LocalDateTime.of(2026, 1, 1, 12, 0));
+		return ball;
 	}
 }

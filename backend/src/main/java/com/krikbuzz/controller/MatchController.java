@@ -12,8 +12,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.krikbuzz.dto.BallResponse;
 import com.krikbuzz.dto.MatchResponse;
 import com.krikbuzz.entity.MatchStatus;
+import com.krikbuzz.service.BallService;
 import com.krikbuzz.service.MatchService;
 
 import jakarta.persistence.EntityNotFoundException;
@@ -23,9 +25,11 @@ import jakarta.persistence.EntityNotFoundException;
 public class MatchController {
 
 	private final MatchService matchService;
+	private final BallService ballService;
 
-	public MatchController(MatchService matchService) {
+	public MatchController(MatchService matchService, BallService ballService) {
 		this.matchService = matchService;
+		this.ballService = ballService;
 	}
 
 	@GetMapping
@@ -42,6 +46,18 @@ public class MatchController {
 	@GetMapping("/{id}")
 	public MatchResponse getMatchById(@PathVariable Long id) {
 		return MatchResponse.fromEntity(matchService.getMatchById(id));
+	}
+
+	@GetMapping("/{id}/balls")
+	public Map<String, List<BallResponse>> getBalls(
+		@PathVariable Long id,
+		@RequestParam(defaultValue = "0") int since
+	) {
+		List<BallResponse> balls = ballService.getBallsAfterSequenceNumber(id, since).stream()
+			.map(BallResponse::fromEntity)
+			.toList();
+
+		return Map.of("balls", balls);
 	}
 
 	@ExceptionHandler(EntityNotFoundException.class)
