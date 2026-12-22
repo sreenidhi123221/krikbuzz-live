@@ -1,7 +1,10 @@
 package com.krikbuzz.controller;
 
 import static org.mockito.Mockito.when;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -36,6 +39,51 @@ class MatchControllerTest {
 
 	@MockitoBean
 	private BallService ballService;
+
+	@Test
+	void approvedOriginReceivesCorsHeaderForGetRequest() throws Exception {
+		when(matchService.getAllMatches()).thenReturn(List.of());
+
+		mockMvc.perform(get("/api/matches")
+				.header("Origin", "http://localhost:5173"))
+			.andExpect(status().isOk())
+			.andExpect(header().string(
+				"Access-Control-Allow-Origin",
+				"http://localhost:5173"
+			));
+	}
+
+	@Test
+	void optionsPreflightIsHandledForApprovedOrigin() throws Exception {
+		mockMvc.perform(options("/api/matches")
+				.header("Origin", "http://localhost:5173")
+				.header("Access-Control-Request-Method", "GET")
+				.header("Access-Control-Request-Headers", "Authorization,Content-Type"))
+			.andExpect(status().isOk())
+			.andExpect(header().string(
+				"Access-Control-Allow-Origin",
+				"http://localhost:5173"
+			))
+			.andExpect(header().string(
+				"Access-Control-Allow-Methods",
+				containsString("GET")
+			))
+			.andExpect(header().string(
+				"Access-Control-Allow-Headers",
+				containsString("Authorization")
+			))
+			.andExpect(header().string("Access-Control-Allow-Credentials", "true"));
+	}
+
+	@Test
+	void unapprovedOriginDoesNotReceiveCorsAccess() throws Exception {
+		when(matchService.getAllMatches()).thenReturn(List.of());
+
+		mockMvc.perform(get("/api/matches")
+				.header("Origin", "http://localhost:3000"))
+			.andExpect(status().isForbidden())
+			.andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+	}
 
 	@Test
 	void getAllMatchesReturnsOkAndJsonFields() throws Exception {

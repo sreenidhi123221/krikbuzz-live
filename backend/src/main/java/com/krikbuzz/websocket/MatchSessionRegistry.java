@@ -5,7 +5,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArraySet;
 
 import org.springframework.web.socket.WebSocketSession;
+import org.springframework.stereotype.Component;
 
+@Component
 public class MatchSessionRegistry {
 
 	private final ConcurrentHashMap<Long, CopyOnWriteArraySet<WebSocketSession>> sessions =

@@ -9,7 +9,9 @@ import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
+import org.springframework.stereotype.Component;
 
+@Component
 public class MatchWebSocketHandler extends TextWebSocketHandler {
 
 	private static final String MATCH_ID_ATTRIBUTE = "matchId";
