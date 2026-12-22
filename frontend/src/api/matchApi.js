@@ -1,7 +1,7 @@
 import apiClient from './apiClient'
 
-export async function getAllMatches() {
-  const response = await apiClient.get('/api/matches')
+export async function getAllMatches(signal) {
+  const response = await apiClient.get('/api/matches', { signal })
   return response.data
 }
 
