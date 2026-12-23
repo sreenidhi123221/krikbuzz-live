@@ -4,6 +4,7 @@ import static org.mockito.Mockito.when;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -17,6 +18,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.security.test.context.support.WithMockUser;
 
 import com.krikbuzz.config.SecurityConfig;
 import com.krikbuzz.entity.Ball;
@@ -27,6 +29,7 @@ import com.krikbuzz.service.MatchService;
 import com.krikbuzz.security.JwtAuthenticationFilter;
 import com.krikbuzz.repository.UserRepository;
 import com.krikbuzz.service.JwtService;
+import com.krikbuzz.service.MatchSimulatorService;
 
 import jakarta.persistence.EntityNotFoundException;
 
@@ -48,6 +51,44 @@ class MatchControllerTest {
 
 	@MockitoBean
 	private UserRepository userRepository;
+
+	@MockitoBean
+	private MatchSimulatorService matchSimulatorService;
+
+	@Test
+	void unauthenticatedSimulationRequestReturnsUnauthorized() throws Exception {
+		mockMvc.perform(post("/api/matches/1/simulate"))
+			.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	@WithMockUser(roles = "FAN")
+	void fanCannotTriggerSimulation() throws Exception {
+		mockMvc.perform(post("/api/matches/1/simulate"))
+			.andExpect(status().isForbidden());
+	}
+
+	@Test
+	@WithMockUser(roles = "ADMIN")
+	void adminCanTriggerSimulation() throws Exception {
+		Match match = createMatch(1L, "India", "Australia", MatchStatus.LIVE);
+		when(matchService.getMatchById(1L)).thenReturn(match);
+
+		mockMvc.perform(post("/api/matches/1/simulate"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.matchId").value(1))
+			.andExpect(jsonPath("$.status").value("simulation-triggered"));
+	}
+
+	@Test
+	@WithMockUser(roles = "FAN")
+	void fanCanAccessPermittedMatchEndpoint() throws Exception {
+		List<Ball> balls = List.of();
+		when(ballService.getBallsAfterSequenceNumber(1L, 0)).thenReturn(balls);
+
+		mockMvc.perform(get("/api/matches/1/balls").param("since", "0"))
+			.andExpect(status().isOk());
+	}
 
 	@Test
 	void approvedOriginReceivesCorsHeaderForGetRequest() throws Exception {

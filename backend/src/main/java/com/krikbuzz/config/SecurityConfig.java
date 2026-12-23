@@ -12,6 +12,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
@@ -24,6 +25,7 @@ import com.krikbuzz.repository.UserRepository;
 import java.util.List;
 
 @Configuration
+@EnableMethodSecurity
 public class SecurityConfig {
 
 	@Bean
@@ -40,10 +42,13 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.GET, "/api/matches", "/api/matches/**").permitAll()
 				.requestMatchers(HttpMethod.POST, "/api/auth/signup", "/api/auth/login").permitAll()
 				.requestMatchers(HttpMethod.GET, "/ws").permitAll()
+				.requestMatchers(HttpMethod.POST, "/api/matches/*/simulate").hasRole("ADMIN")
 				.anyRequest().authenticated())
 			.exceptionHandling(exceptions -> exceptions
 				.authenticationEntryPoint((request, response, exception) ->
-					response.setStatus(HttpStatus.UNAUTHORIZED.value())))
+					response.setStatus(HttpStatus.UNAUTHORIZED.value()))
+				.accessDeniedHandler((request, response, exception) ->
+					response.setStatus(HttpStatus.FORBIDDEN.value())))
 			.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
 		return http.build();
