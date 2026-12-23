@@ -12,10 +12,9 @@ planned, not implemented.
 - **Frontend:** React, JavaScript, Vite, Axios, React Router DOM, Lucide React
 - **Database:** MySQL, database `krikbuzz_live`
 
-The backend includes dependencies and local datasource settings for future
-development. It does not yet include application APIs, entities, repositories,
-authentication flows, or WebSocket handlers. The frontend is the Vite React
-starter and does not yet implement match-centre features.
+The backend includes MySQL persistence, match APIs, JWT authentication,
+Spring Security, and WebSocket support. The React frontend is unchanged for
+this authentication implementation.
 
 ## Current project structure
 
@@ -60,6 +59,8 @@ krikbuzz-live/
    ```powershell
    $env:DB_USERNAME = "your_mysql_username"
    $env:DB_PASSWORD = "your_local_mysql_password"
+   $env:JWT_SECRET = "replace-with-a-long-random-secret-of-at-least-32-characters"
+   $env:JWT_EXPIRATION_MS = "3600000"
    ```
 
    The backend defaults to the MySQL username `root` and an empty password when
@@ -109,15 +110,80 @@ npm run build
 - MySQL driver, JPA, Spring Security, and WebSocket dependencies
 - Local MySQL datasource and JPA properties
 - Vite JavaScript React scaffold with Axios, React Router DOM, and Lucide React
+- Persistent users with BCrypt password hashing and FAN/ADMIN roles
+- JWT signup and login endpoints
+- Stateless Spring Security authentication and public match/health routes
+- Live match WebSocket support
+
+## Authentication API
+
+The backend requires `JWT_SECRET` to start. It must contain at least 32 bytes.
+`JWT_EXPIRATION_MS` is optional and defaults to `3600000` (1 hour). This is a
+reasonable development default; use a deliberate, shorter or longer production
+value based on session requirements.
+
+An optional, environment-only administrator bootstrap is available. Set
+`ADMIN_BOOTSTRAP_EMAIL`, `ADMIN_BOOTSTRAP_PASSWORD`, and optionally
+`ADMIN_BOOTSTRAP_NAME`. The password must contain at least 12 characters.
+The bootstrap creates `ADMIN` only when that email does not already exist and
+never exposes administrator registration through the public signup API.
+
+### Sign up
+
+`POST /api/auth/signup`
+
+```json
+{
+  "email": "fan@example.com",
+  "password": "securePassword",
+  "name": "Cricket Fan"
+}
+```
+
+The first response status is `201 Created`. Duplicate emails return `409 Conflict`.
+The returned role is always `FAN`; signup requests cannot select `ADMIN`.
+
+### Log in
+
+`POST /api/auth/login`
+
+```json
+{
+  "email": "fan@example.com",
+  "password": "securePassword"
+}
+```
+
+Both endpoints return:
+
+```json
+{
+  "token": "JWT_TOKEN",
+  "user": {
+    "id": 1,
+    "name": "Cricket Fan",
+    "email": "fan@example.com",
+    "role": "FAN"
+  }
+}
+```
+
+Send the token to protected endpoints as:
+
+```text
+Authorization: Bearer JWT_TOKEN
+```
+
+The public routes remain `GET /api/health`, `GET /api/matches`, and
+`GET /api/matches/**`. The WebSocket endpoint remains `/ws`.
 
 ### Planned roadmap
 
 1. Define match, team, innings, and ball data models and persistence.
 2. Build REST APIs for match listings, scorecards, and match details.
 3. Add live score updates and WebSocket delivery for new balls.
-4. Implement authentication and authorization.
-5. Add AI-powered commentary and match Q&A.
-6. Add predictions and other match-centre experiences.
+4. Add AI-powered commentary and match Q&A.
+5. Add predictions and other match-centre experiences.
 
 These are roadmap items only. Authentication, live scoring, predictions, chat,
 AI functionality, and WebSocket behavior are not implemented yet.

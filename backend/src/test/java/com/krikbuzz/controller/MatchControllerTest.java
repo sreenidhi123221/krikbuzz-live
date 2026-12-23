@@ -24,11 +24,14 @@ import com.krikbuzz.entity.Match;
 import com.krikbuzz.entity.MatchStatus;
 import com.krikbuzz.service.BallService;
 import com.krikbuzz.service.MatchService;
+import com.krikbuzz.security.JwtAuthenticationFilter;
+import com.krikbuzz.repository.UserRepository;
+import com.krikbuzz.service.JwtService;
 
 import jakarta.persistence.EntityNotFoundException;
 
 @WebMvcTest(MatchController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, JwtAuthenticationFilter.class})
 class MatchControllerTest {
 
 	@Autowired
@@ -39,6 +42,12 @@ class MatchControllerTest {
 
 	@MockitoBean
 	private BallService ballService;
+
+	@MockitoBean
+	private JwtService jwtService;
+
+	@MockitoBean
+	private UserRepository userRepository;
 
 	@Test
 	void approvedOriginReceivesCorsHeaderForGetRequest() throws Exception {
