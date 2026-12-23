@@ -69,6 +69,7 @@ class MatchSimulatorServiceTest {
 	@Test
 	void deliveryIsPersistedAndSequenceIncreases() {
 		Match match = createMatch(1L);
+		when(matchRepository.findByIdForUpdate(1L)).thenReturn(java.util.Optional.of(match));
 		simulator.setOutcomeSupplier(() ->
 			new MatchSimulatorService.DeliveryOutcome(4, 0, false, null, true)
 		);
@@ -88,6 +89,7 @@ class MatchSimulatorServiceTest {
 	@Test
 	void legalDeliveryUpdatesWicketsAndRuns() {
 		Match match = createMatch(1L);
+		when(matchRepository.findByIdForUpdate(1L)).thenReturn(java.util.Optional.of(match));
 		simulator.setOutcomeSupplier(() ->
 			new MatchSimulatorService.DeliveryOutcome(6, 0, true, null, true)
 		);
@@ -103,6 +105,7 @@ class MatchSimulatorServiceTest {
 	@Test
 	void wideDoesNotIncrementLegalBallCount() {
 		Match match = createMatch(1L);
+		when(matchRepository.findByIdForUpdate(1L)).thenReturn(java.util.Optional.of(match));
 		simulator.setOutcomeSupplier(() ->
 			new MatchSimulatorService.DeliveryOutcome(0, 1, false, ExtraType.WIDE, false)
 		);
@@ -117,6 +120,7 @@ class MatchSimulatorServiceTest {
 	@Test
 	void noBallDoesNotIncrementLegalBallCount() {
 		Match match = createMatch(1L);
+		when(matchRepository.findByIdForUpdate(1L)).thenReturn(java.util.Optional.of(match));
 		simulator.setOutcomeSupplier(() ->
 			new MatchSimulatorService.DeliveryOutcome(2, 1, false, ExtraType.NO_BALL, false)
 		);
@@ -131,6 +135,7 @@ class MatchSimulatorServiceTest {
 	@Test
 	void failedPersistenceDoesNotUpdateScoreboard() {
 		Match match = createMatch(1L);
+		when(matchRepository.findByIdForUpdate(1L)).thenReturn(java.util.Optional.of(match));
 		simulator.setOutcomeSupplier(() ->
 			new MatchSimulatorService.DeliveryOutcome(6, 0, true, null, true)
 		);

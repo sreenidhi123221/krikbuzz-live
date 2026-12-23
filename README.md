@@ -177,6 +177,29 @@ Authorization: Bearer JWT_TOKEN
 The public routes remain `GET /api/health`, `GET /api/matches`, and
 `GET /api/matches/**`. The WebSocket endpoint remains `/ws`.
 
+## Match predictions
+
+Authenticated FAN and ADMIN users can submit one prediction per match, innings,
+and over:
+
+`POST /api/matches/{id}/predictions`
+
+```json
+{
+  "innings": 1,
+  "over": 1,
+  "bucket": "6-10"
+}
+```
+
+The bucket must be `0-5`, `6-10`, or `11+`. Overs use 1-based numbering and
+are limited to 1-20. Predictions for a past or already-started over are rejected.
+An over is locked as soon as any ball for that innings and over is persisted,
+including a wide or no-ball.
+Successful submissions return `201`; duplicates return `409`, invalid or locked
+predictions return `400`, unknown matches return `404`, and unauthenticated
+requests return `401`.
+
 ### Planned roadmap
 
 1. Define match, team, innings, and ball data models and persistence.

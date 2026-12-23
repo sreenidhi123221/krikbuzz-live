@@ -18,6 +18,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.krikbuzz.entity.Ball;
 import com.krikbuzz.entity.Match;
 import com.krikbuzz.repository.BallRepository;
+import com.krikbuzz.repository.MatchRepository;
 import com.krikbuzz.websocket.BallBroadcastService;
 
 import jakarta.persistence.EntityNotFoundException;
@@ -34,17 +35,34 @@ class BallServiceTest {
 	@Mock
 	private BallBroadcastService ballBroadcastService;
 
+	@Mock
+	private PredictionService predictionService;
+
+	@Mock
+	private MatchRepository matchRepository;
+
 	private BallService ballService;
 
 	@BeforeEach
 	void setUp() {
-		ballService = new BallService(matchService, ballRepository, ballBroadcastService);
+		ballService = new BallService(
+			matchService,
+			ballRepository,
+			ballBroadcastService,
+			predictionService,
+			matchRepository
+		);
 	}
 
 	@Test
 	void savedBallIsBroadcastAfterSuccessfulPersistence() {
+		Match match = new Match();
+		setMatchId(match, 1L);
 		Ball ball = new Ball();
+		ball.setMatch(match);
 		Ball savedBall = new Ball();
+		savedBall.setMatch(match);
+		when(matchRepository.findByIdForUpdate(1L)).thenReturn(java.util.Optional.of(match));
 		when(ballRepository.saveAndFlush(ball)).thenReturn(savedBall);
 
 		Ball result = ballService.saveBall(ball);
@@ -52,11 +70,40 @@ class BallServiceTest {
 		assertSame(savedBall, result);
 		verify(ballRepository).saveAndFlush(ball);
 		verify(ballBroadcastService).broadcast(savedBall);
+		verify(matchRepository).findByIdForUpdate(1L);
+	}
+
+	@Test
+	void scoringFailureDoesNotRemovePersistedBroadcastDelivery() {
+		Match match = new Match();
+		setMatchId(match, 1L);
+		Ball ball = new Ball();
+		ball.setMatch(match);
+		ball.setInnings(1);
+		ball.setOverNumber(1);
+		Ball savedBall = new Ball();
+		savedBall.setMatch(match);
+		savedBall.setInnings(1);
+		savedBall.setOverNumber(1);
+		when(matchRepository.findByIdForUpdate(1L)).thenReturn(java.util.Optional.of(match));
+		when(ballRepository.saveAndFlush(ball)).thenReturn(savedBall);
+		org.mockito.Mockito.doThrow(new RuntimeException("scoring failed"))
+			.when(predictionService).scoreCompletedOver(match, 1, 1);
+
+		Ball result = ballService.saveBall(ball);
+
+		assertSame(savedBall, result);
+		verify(ballBroadcastService).broadcast(savedBall);
+		verify(predictionService).scoreCompletedOver(match, 1, 1);
 	}
 
 	@Test
 	void failedPersistenceDoesNotBroadcast() {
+		Match match = new Match();
+		setMatchId(match, 1L);
 		Ball ball = new Ball();
+		ball.setMatch(match);
+		when(matchRepository.findByIdForUpdate(1L)).thenReturn(java.util.Optional.of(match));
 		when(ballRepository.saveAndFlush(ball)).thenThrow(new RuntimeException("database failure"));
 
 		assertThrows(RuntimeException.class, () -> ballService.saveBall(ball));
@@ -113,5 +160,15 @@ class BallServiceTest {
 			EntityNotFoundException.class,
 			() -> ballService.getBallsAfterSequenceNumber(99L, 0)
 		);
+	}
+
+	private void setMatchId(Match match, Long id) {
+		try {
+			java.lang.reflect.Field field = Match.class.getDeclaredField("id");
+			field.setAccessible(true);
+			field.set(match, id);
+		} catch (ReflectiveOperationException exception) {
+			throw new RuntimeException(exception);
+		}
 	}
 }

@@ -11,6 +11,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.krikbuzz.entity.Ball;
 import com.krikbuzz.entity.ExtraType;
@@ -106,16 +107,22 @@ public class MatchSimulatorService {
 		}
 	}
 
+	@Transactional
 	public void generateDelivery(Match match) {
+		Match lockedMatch = matchRepository.findByIdForUpdate(match.getId())
+			.orElseThrow(() -> new jakarta.persistence.EntityNotFoundException(
+				"Match not found with id: " + match.getId()
+			));
+
 		DeliveryOutcome outcome = outcomeSupplier.get();
-		int beforeLegalBalls = match.getLegalBallsBowled();
-		int overNumber = beforeLegalBalls / 6;
+		int beforeLegalBalls = lockedMatch.getLegalBallsBowled();
+		int overNumber = (beforeLegalBalls / 6) + 1;
 		int ballNumber = beforeLegalBalls % 6 + 1;
 
 		Ball ball = new Ball();
-		ball.setMatch(match);
+		ball.setMatch(lockedMatch);
 		ball.setSequenceNumber(nextSequenceNumber);
-		ball.setInnings(match.getCurrentInnings());
+		ball.setInnings(lockedMatch.getCurrentInnings());
 		ball.setOverNumber(overNumber);
 		ball.setBallNumber(ballNumber);
 		ball.setBatsmanRuns(outcome.batsmanRuns());
@@ -130,25 +137,25 @@ public class MatchSimulatorService {
 				throw new IllegalStateException("BallService returned no saved ball");
 			}
 
-			int newRuns = match.getTotalRuns() + savedBall.getTotalRuns();
-			int newWickets = match.getTotalWickets() + (savedBall.isWicket() ? 1 : 0);
-			int newLegalBalls = match.getLegalBallsBowled()
+			int newRuns = lockedMatch.getTotalRuns() + savedBall.getTotalRuns();
+			int newWickets = lockedMatch.getTotalWickets() + (savedBall.isWicket() ? 1 : 0);
+			int newLegalBalls = lockedMatch.getLegalBallsBowled()
 				+ (outcome.legalDelivery() ? 1 : 0);
 
 			nextSequenceNumber++;
-			updateMatchScore(match, newRuns, newWickets, newLegalBalls);
+			updateMatchScore(lockedMatch, newRuns, newWickets, newLegalBalls);
 			try {
-				matchRepository.save(match);
+				matchRepository.save(lockedMatch);
 			} catch (Exception exception) {
-				restoreMatchScore(match,
-					match.getTotalRuns() - savedBall.getTotalRuns(),
-					match.getTotalWickets() - (savedBall.isWicket() ? 1 : 0),
-					match.getLegalBallsBowled() - (outcome.legalDelivery() ? 1 : 0)
+				restoreMatchScore(lockedMatch,
+					lockedMatch.getTotalRuns() - savedBall.getTotalRuns(),
+					lockedMatch.getTotalWickets() - (savedBall.isWicket() ? 1 : 0),
+					lockedMatch.getLegalBallsBowled() - (outcome.legalDelivery() ? 1 : 0)
 				);
 				throw exception;
 			}
 
-			advanceInningsIfComplete(match);
+			advanceInningsIfComplete(lockedMatch);
 		} catch (Exception exception) {
 			log.error("Delivery {} could not be persisted", nextSequenceNumber, exception);
 		}

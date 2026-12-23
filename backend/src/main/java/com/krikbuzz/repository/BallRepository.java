@@ -20,4 +20,16 @@ public interface BallRepository extends JpaRepository<Ball, Long> {
 	);
 
 	Optional<Ball> findByMatchAndSequenceNumber(Match match, int sequenceNumber);
+
+	List<Ball> findByMatchAndInningsAndOverNumberOrderBySequenceNumberAsc(
+		Match match,
+		int innings,
+		int overNumber
+	);
+
+	boolean existsByMatchAndInningsAndOverNumber(
+		Match match,
+		int innings,
+		int overNumber
+	);
 }
