@@ -174,8 +174,10 @@ Send the token to protected endpoints as:
 Authorization: Bearer JWT_TOKEN
 ```
 
-The public routes remain `GET /api/health`, `GET /api/matches`, and
-`GET /api/matches/**`. The WebSocket endpoint remains `/ws`.
+The public routes remain `GET /api/health`, `GET /api/matches`, and public
+match detail/ball routes under `GET /api/matches/**`; however,
+`GET /api/matches/{id}/leaderboard` requires authentication. The WebSocket
+endpoint remains `/ws`.
 
 ## Match predictions
 
@@ -199,6 +201,42 @@ including a wide or no-ball.
 Successful submissions return `201`; duplicates return `409`, invalid or locked
 predictions return `400`, unknown matches return `404`, and unauthenticated
 requests return `401`.
+
+### Match leaderboard
+
+Authenticated users can retrieve a match leaderboard:
+
+`GET /api/matches/{id}/leaderboard`
+
+Send the JWT as:
+
+```text
+Authorization: Bearer JWT_TOKEN
+```
+
+The response is an array ordered by total points descending. Equal points receive
+the same rank and are ordered by display name, then user ID. A missing match
+returns `404` with `{"error":"Match not found"}`. Users with pending, unscored
+predictions are included with `0` points and `0` scored predictions.
+
+Example:
+
+```json
+[
+  {
+    "rank": 1,
+    "displayName": "Cricket Fan",
+    "totalPoints": 20,
+    "scoredPredictions": 2
+  },
+  {
+    "rank": 2,
+    "displayName": "Second Fan",
+    "totalPoints": 10,
+    "scoredPredictions": 1
+  }
+]
+```
 
 ### Planned roadmap
 

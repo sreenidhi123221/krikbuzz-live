@@ -1,7 +1,11 @@
 package com.krikbuzz.service;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.Authentication;
@@ -12,6 +16,7 @@ import org.springframework.transaction.annotation.Propagation;
 
 import com.krikbuzz.dto.PredictionRequest;
 import com.krikbuzz.dto.PredictionResponse;
+import com.krikbuzz.dto.LeaderboardEntryResponse;
 import com.krikbuzz.entity.Ball;
 import com.krikbuzz.entity.ExtraType;
 import com.krikbuzz.entity.Match;
@@ -86,6 +91,65 @@ public class PredictionService {
 			return PredictionResponse.fromEntity(saved);
 		} catch (DataIntegrityViolationException exception) {
 			throw new DuplicatePredictionException("Prediction already submitted for this over");
+		}
+	}
+
+	@Transactional(readOnly = true)
+	public List<LeaderboardEntryResponse> getLeaderboard(Long matchId) {
+		Match match = matchRepository.findById(matchId)
+			.orElseThrow(() -> new EntityNotFoundException("Match not found"));
+
+		Map<User, LeaderboardTotals> totalsByUser = new LinkedHashMap<>();
+		for (Prediction prediction : predictionRepository.findByMatch(match)) {
+			User user = prediction.getUser();
+			LeaderboardTotals totals = totalsByUser.computeIfAbsent(
+				user,
+				key -> new LeaderboardTotals(key.getId(), key.getName())
+			);
+			if (prediction.getStatus() == PredictionStatus.SCORED) {
+				totals.totalPoints += prediction.getPoints();
+				totals.scoredPredictions++;
+			}
+		}
+
+		List<LeaderboardTotals> totals = new ArrayList<>(totalsByUser.values());
+		totals.sort(Comparator
+			.comparingInt((LeaderboardTotals entry) -> entry.totalPoints).reversed()
+			.thenComparing(entry -> entry.displayName == null ? "" : entry.displayName.toLowerCase())
+			.thenComparing(entry -> entry.displayName == null ? "" : entry.displayName)
+			.thenComparing(
+				entry -> entry.userId,
+				Comparator.nullsLast(Comparator.naturalOrder())
+			));
+
+		List<LeaderboardEntryResponse> leaderboard = new ArrayList<>();
+		int previousPoints = 0;
+		int rank = 0;
+		for (int index = 0; index < totals.size(); index++) {
+			LeaderboardTotals entry = totals.get(index);
+			if (index == 0 || entry.totalPoints != previousPoints) {
+				rank = index + 1;
+			}
+			leaderboard.add(new LeaderboardEntryResponse(
+				rank,
+				entry.displayName,
+				entry.totalPoints,
+				entry.scoredPredictions
+			));
+			previousPoints = entry.totalPoints;
+		}
+		return leaderboard;
+	}
+
+	private static class LeaderboardTotals {
+		private final Long userId;
+		private final String displayName;
+		private int totalPoints;
+		private int scoredPredictions;
+
+		private LeaderboardTotals(Long userId, String displayName) {
+			this.userId = userId;
+			this.displayName = displayName;
 		}
 	}
 

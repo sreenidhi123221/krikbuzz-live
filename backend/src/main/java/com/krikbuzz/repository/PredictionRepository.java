@@ -24,4 +24,6 @@ public interface PredictionRepository extends JpaRepository<Prediction, Long> {
 		int overNumber,
 		PredictionStatus status
 	);
+
+	List<Prediction> findByMatch(Match match);
 }

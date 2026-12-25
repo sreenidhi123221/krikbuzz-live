@@ -24,6 +24,7 @@ import com.krikbuzz.entity.Prediction;
 import com.krikbuzz.entity.PredictionBucket;
 import com.krikbuzz.entity.PredictionStatus;
 import com.krikbuzz.entity.User;
+import com.krikbuzz.dto.LeaderboardEntryResponse;
 import com.krikbuzz.repository.BallRepository;
 import com.krikbuzz.repository.MatchRepository;
 import com.krikbuzz.repository.PredictionRepository;
@@ -52,6 +53,72 @@ class PredictionServiceTest {
 	@AfterEach
 	void clearSecurityContext() {
 		SecurityContextHolder.clearContext();
+	}
+
+	@Test
+	void leaderboardAggregatesScoresAndUsesCompetitionRanking() {
+		Match match = new Match();
+		User alice = new User();
+		alice.setName("Alice");
+		User bob = new User();
+		bob.setName("Bob");
+		User pending = new User();
+		pending.setName("Pending Fan");
+
+		Prediction aliceOne = leaderboardPrediction(alice, match, PredictionStatus.SCORED, 10);
+		Prediction aliceTwo = leaderboardPrediction(alice, match, PredictionStatus.SCORED, 10);
+		Prediction bobOne = leaderboardPrediction(bob, match, PredictionStatus.SCORED, 20);
+		Prediction pendingOne = leaderboardPrediction(pending, match, PredictionStatus.PENDING, 0);
+
+		when(matchRepository.findById(1L)).thenReturn(Optional.of(match));
+		when(predictionRepository.findByMatch(match)).thenReturn(
+			List.of(aliceOne, bobOne, aliceTwo, pendingOne)
+		);
+
+		List<LeaderboardEntryResponse> leaderboard = predictionService.getLeaderboard(1L);
+
+		assertThat(leaderboard).hasSize(3);
+		assertThat(leaderboard.get(0).displayName()).isEqualTo("Alice");
+		assertThat(leaderboard.get(0).rank()).isEqualTo(1);
+		assertThat(leaderboard.get(0).totalPoints()).isEqualTo(20);
+		assertThat(leaderboard.get(0).scoredPredictions()).isEqualTo(2);
+		assertThat(leaderboard.get(1).displayName()).isEqualTo("Bob");
+		assertThat(leaderboard.get(1).rank()).isEqualTo(1);
+		assertThat(leaderboard.get(1).totalPoints()).isEqualTo(20);
+		assertThat(leaderboard.get(1).scoredPredictions()).isEqualTo(1);
+		assertThat(leaderboard.get(2).displayName()).isEqualTo("Pending Fan");
+		assertThat(leaderboard.get(2).rank()).isEqualTo(3);
+		assertThat(leaderboard.get(2).totalPoints()).isEqualTo(0);
+		assertThat(leaderboard.get(2).scoredPredictions()).isEqualTo(0);
+	}
+
+	@Test
+	void leaderboardHandlesEqualScoresAndEmptyPredictions() {
+		Match match = new Match();
+		User alice = new User();
+		alice.setName("Alice");
+		User bob = new User();
+		bob.setName("Bob");
+		Prediction aliceOne = leaderboardPrediction(alice, match, PredictionStatus.SCORED, 10);
+		Prediction bobOne = leaderboardPrediction(bob, match, PredictionStatus.SCORED, 10);
+
+		when(matchRepository.findById(1L)).thenReturn(Optional.of(match));
+		when(predictionRepository.findByMatch(match)).thenReturn(List.of(aliceOne, bobOne));
+		List<LeaderboardEntryResponse> tied = predictionService.getLeaderboard(1L);
+		assertThat(tied).extracting(LeaderboardEntryResponse::rank).containsExactly(1, 1);
+		assertThat(tied).extracting(LeaderboardEntryResponse::displayName).containsExactly("Alice", "Bob");
+
+		when(predictionRepository.findByMatch(match)).thenReturn(List.of());
+		assertThat(predictionService.getLeaderboard(1L)).isEmpty();
+	}
+
+	@Test
+	void leaderboardRejectsUnknownMatch() {
+		when(matchRepository.findById(99L)).thenReturn(Optional.empty());
+
+		assertThatThrownBy(() -> predictionService.getLeaderboard(99L))
+			.isInstanceOf(jakarta.persistence.EntityNotFoundException.class)
+			.hasMessage("Match not found");
 	}
 
 	@Test
@@ -247,6 +314,20 @@ class PredictionServiceTest {
 
 		org.mockito.Mockito.verify(predictionRepository, org.mockito.Mockito.times(1))
 			.saveAll(List.of(prediction));
+	}
+
+	private Prediction leaderboardPrediction(
+		User user,
+		Match match,
+		PredictionStatus status,
+		int points
+	) {
+		Prediction prediction = new Prediction();
+		prediction.setUser(user);
+		prediction.setMatch(match);
+		prediction.setStatus(status);
+		prediction.setPoints(points);
+		return prediction;
 	}
 
 	private Ball ball(ExtraType extraType, int runs) {
