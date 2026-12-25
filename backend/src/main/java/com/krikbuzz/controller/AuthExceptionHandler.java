@@ -15,6 +15,8 @@ import com.krikbuzz.service.PredictionService.AuthenticationRequiredException;
 import com.krikbuzz.service.PredictionService.DuplicatePredictionException;
 import com.krikbuzz.service.PredictionService.InvalidPredictionException;
 import com.krikbuzz.service.PredictionService.PredictionLockedException;
+import com.krikbuzz.service.AiChatModerationService.ModerationUnavailableException;
+import com.krikbuzz.service.ChatService;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import jakarta.persistence.EntityNotFoundException;
 
@@ -67,6 +69,46 @@ public class AuthExceptionHandler {
 	@ExceptionHandler({InvalidPredictionException.class, PredictionLockedException.class})
 	public ResponseEntity<Map<String, String>> handleInvalidPrediction(RuntimeException exception) {
 		return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+			.body(Map.of("error", exception.getMessage()));
+	}
+
+	@ExceptionHandler(ChatService.InvalidChatMessageException.class)
+	public ResponseEntity<Map<String, String>> handleInvalidChatMessage(
+		ChatService.InvalidChatMessageException exception
+	) {
+		return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+			.body(Map.of("error", exception.getMessage()));
+	}
+
+	@ExceptionHandler(ChatService.ChatRejectedException.class)
+	public ResponseEntity<Map<String, String>> handleChatRejected(
+		ChatService.ChatRejectedException exception
+	) {
+		return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+			.body(Map.of("error", exception.getMessage()));
+	}
+
+	@ExceptionHandler(ChatService.ChatRateLimitException.class)
+	public ResponseEntity<Map<String, String>> handleChatRateLimit(
+		ChatService.ChatRateLimitException exception
+	) {
+		return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+			.body(Map.of("error", exception.getMessage()));
+	}
+
+	@ExceptionHandler(ModerationUnavailableException.class)
+	public ResponseEntity<Map<String, String>> handleModerationUnavailable(
+		ModerationUnavailableException exception
+	) {
+		return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+			.body(Map.of("error", exception.getMessage()));
+	}
+
+	@ExceptionHandler(ChatService.AuthenticationRequiredException.class)
+	public ResponseEntity<Map<String, String>> handleChatAuthenticationRequired(
+		ChatService.AuthenticationRequiredException exception
+	) {
+		return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
 			.body(Map.of("error", exception.getMessage()));
 	}
 

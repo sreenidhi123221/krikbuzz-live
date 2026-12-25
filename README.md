@@ -202,6 +202,94 @@ Successful submissions return `201`; duplicates return `409`, invalid or locked
 predictions return `400`, unknown matches return `404`, and unauthenticated
 requests return `401`.
 
+## Fan chat
+
+Fan chat messages are persisted and require JWT authentication.
+
+### Send a message
+
+`POST /api/matches/{id}/chat`
+
+```json
+{
+  "text": "What a shot!"
+}
+```
+
+Example response (`201 Created`):
+
+```json
+{
+  "id": 42,
+  "matchId": 1,
+  "displayName": "Cricket Fan",
+  "text": "What a shot!",
+  "timestamp": "2026-12-25T09:30:00"
+}
+```
+
+Empty or blank text returns `400`, text longer than 1000 characters returns
+`400`, unknown matches return `404`, and unauthenticated requests return `401`.
+
+### Retrieve chat history
+
+`GET /api/matches/{id}/chat?limit=50&beforeId=42`
+
+The `limit` parameter is optional and defaults to 50; it is capped at 100.
+`beforeId` is optional and uses the message ID as a stable cursor for retrieving
+older messages. Pages contain no duplicates or skipped rows even when creation
+timestamps are equal. The returned array is in chronological order (oldest to newest).
+
+```json
+[
+  {
+    "id": 40,
+    "matchId": 1,
+    "displayName": "Cricket Fan",
+    "text": "Great over!",
+    "timestamp": "2026-12-25T09:29:00"
+  }
+]
+```
+
+Users are limited to 5 successfully accepted messages in any 10-second window,
+across all match IDs. A sixth message within that window returns `429`.
+
+Saved messages are broadcast to match-specific WebSocket clients subscribed to
+`/ws?matchId={id}` as:
+
+```json
+{
+  "type": "chat",
+  "matchId": 1,
+  "message": {
+    "id": 42,
+    "matchId": 1,
+    "displayName": "Cricket Fan",
+    "text": "What a shot!",
+    "timestamp": "2026-12-25T09:30:00"
+  }
+}
+```
+
+AI moderation is mandatory and fail-closed. Chat sending returns `503` until a
+valid OpenAI-compatible moderation provider is configured. Set:
+
+- `CHAT_MODERATION_PROVIDER=openai` or `CHAT_MODERATION_PROVIDER=openai-compatible`
+- `CHAT_MODERATION_API_KEY` containing the provider credential
+- Optional `CHAT_MODERATION_ENDPOINT` (defaults to `https://api.openai.com/v1/moderations`)
+- Optional `CHAT_MODERATION_MODEL`
+- Optional `CHAT_MODERATION_TIMEOUT_MS` (defaults to `3000`)
+
+No real API key or secret is stored in source or documentation. A provider that
+flags a message returns `422`. Missing configuration, credentials, unsupported
+providers, timeouts, non-2xx responses, or invalid provider responses return
+`503`; rejected or unavailable messages are never persisted or broadcast.
+The backend does not use keyword-based moderation substitutes.
+
+The rate limiter is in-memory and therefore single-instance only. Deployments
+with multiple backend instances require Redis or another shared rate-limit store.
+
 ### Match leaderboard
 
 Authenticated users can retrieve a match leaderboard:

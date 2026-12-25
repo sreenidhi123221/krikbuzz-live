@@ -40,6 +40,7 @@ public class SecurityConfig {
 			.authorizeHttpRequests(authorize -> authorize
 				.requestMatchers(HttpMethod.GET, "/api/health").permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/matches/*/leaderboard").authenticated()
+				.requestMatchers(HttpMethod.GET, "/api/matches/*/chat").authenticated()
 				.requestMatchers(HttpMethod.GET, "/api/matches", "/api/matches/**").permitAll()
 				.requestMatchers(HttpMethod.POST, "/api/auth/signup", "/api/auth/login").permitAll()
 				.requestMatchers(HttpMethod.GET, "/ws").permitAll()
